@@ -1,0 +1,19 @@
+{
+  "name": "gpt-wrapper-service",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit",
+    "lint": "npm run typecheck"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.2026.0",
+    "@types/node": "^20.14.0",
+    "happy-dom": "^20.10.6",
+    "typescript": "^5.5.4",
+    "vitest": "^4.1.9"
+  }
+}

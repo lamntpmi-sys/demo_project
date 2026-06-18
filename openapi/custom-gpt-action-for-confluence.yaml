@@ -1,0 +1,749 @@
+openapi: 3.1.0
+info:
+  title: Custom GPT Action for Confluence
+  version: 1.0.0
+  description: API schema for Confluence and health endpoints used by Custom GPT.
+servers:
+  - url: https://your-wrapper.your-wrapper.workers.dev
+security:
+  - gptActionSecret: []
+tags:
+  - name: Health
+    description: Health probe endpoints
+  - name: Confluence
+    description: Confluence search and page endpoints
+  - name: Jira
+    description: Jira entrypoint endpoints
+components:
+  securitySchemes:
+    gptActionSecret:
+      type: apiKey
+      in: header
+      name: x-gpt-action-secret
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+      required:
+        - code
+        - message
+    SuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+        meta:
+          type: object
+      required:
+        - success
+        - data
+    ErrorEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        error:
+          $ref: '#/components/schemas/ApiError'
+      required:
+        - success
+        - error
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: gpt-wrapper-service
+      required:
+        - status
+        - service
+    ConfluencePageSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: '12345'
+        title:
+          type: string
+          example: 'Meeting notes'
+        type:
+          type: string
+          example: page
+        status:
+          type: string
+          example: current
+        spaceKey:
+          type: string
+          example: HC
+        spaceName:
+          type: string
+          example: Healthcare
+        webUrl:
+          type: string
+          format: uri
+          example: '/wiki/spaces/HC/pages/12345'
+    SearchResponse:
+      type: object
+      properties:
+        pages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfluencePageSummary'
+        rawSize:
+          type: integer
+          example: 5
+        start:
+          type: integer
+          example: 0
+        limit:
+          type: integer
+          example: 10
+      required:
+        - pages
+        - rawSize
+        - start
+        - limit
+    SearchAdvancedResponse:
+      type: object
+      properties:
+        keyword:
+          type: string
+          example: appointment
+        queries:
+          type: array
+          items:
+            type: string
+          example: ['text ~ "appointment"', 'title ~ "appointment"']
+        pages:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/ConfluencePageSummary'
+              - type: object
+                properties:
+                  score:
+                    type: integer
+                    example: 2
+                  matchedQueries:
+                    type: array
+                    items:
+                      type: string
+                    example: ['text ~ "appointment"']
+        rawSize:
+          type: integer
+          example: 5
+      required:
+        - keyword
+        - queries
+        - pages
+        - rawSize
+    ConfluencePageDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+        space:
+          type: object
+          properties:
+            key:
+              type: string
+            name:
+              type: string
+          required:
+            - key
+            - name
+        version:
+          type: object
+          properties:
+            number:
+              type: integer
+          required:
+            - number
+        ancestors:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              title:
+                type: string
+            required:
+              - id
+              - title
+        bodyStorage:
+          type: string
+        bodyRepresentation:
+          type: string
+          example: storage
+        bodyTruncated:
+          type: boolean
+        bodyOriginalLength:
+          type: integer
+        webUrl:
+          type: string
+        retrievalMessage:
+          type: string
+        retrievalPlan:
+          $ref: '#/components/schemas/ConfluenceRetrievalPlan'
+      required:
+        - id
+        - title
+        - type
+        - status
+        - space
+        - version
+        - ancestors
+        - bodyTruncated
+        - bodyOriginalLength
+        - webUrl
+    ConfluenceRetrievalPlanCall:
+      type: object
+      properties:
+        chunkIndex:
+          type: integer
+          example: 1
+        endpoint:
+          type: string
+          example: /api/confluence/page/12345/chunk
+        requiredParams:
+          type: object
+          additionalProperties: true
+      required:
+        - chunkIndex
+        - endpoint
+        - requiredParams
+    ConfluenceRetrievalPlan:
+      type: object
+      properties:
+        operationId:
+          type: string
+          example: getConfluencePageChunk
+        endpoint:
+          type: string
+          example: /api/confluence/page/12345/chunk
+        instructions:
+          type: string
+        calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfluenceRetrievalPlanCall'
+      required:
+        - operationId
+        - endpoint
+        - instructions
+        - calls
+    ConfluenceChunkResponse:
+      type: object
+      properties:
+        pageId:
+          type: string
+        pageTitle:
+          type: string
+        spaceKey:
+          type: string
+        spaceName:
+          type: string
+        totalChars:
+          type: integer
+        chunkIndex:
+          type: integer
+        chunkSize:
+          type: integer
+        totalChunks:
+          type: integer
+        startChar:
+          type: integer
+        endChar:
+          type: integer
+        hasNextChunk:
+          type: boolean
+        bodyChunk:
+          type: string
+      required:
+        - pageId
+        - pageTitle
+        - spaceKey
+        - spaceName
+        - totalChars
+        - chunkIndex
+        - chunkSize
+        - totalChunks
+        - startChar
+        - endChar
+        - hasNextChunk
+        - bodyChunk
+    EvidenceBundlePage:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+        space:
+          type: object
+          properties:
+            key:
+              type: string
+            name:
+              type: string
+          required:
+            - key
+            - name
+        version:
+          type: object
+          properties:
+            number:
+              type: integer
+          required:
+            - number
+        ancestors:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              title:
+                type: string
+            required:
+              - id
+              - title
+        bodyStorage:
+          type: string
+        bodyRepresentation:
+          type: string
+        bodyTruncated:
+          type: boolean
+        bodyOriginalLength:
+          type: integer
+        webUrl:
+          type: string
+        score:
+          type: integer
+        matchedQueries:
+          type: array
+          items:
+            type: string
+        retrievalMessage:
+          type: string
+        retrievalPlan:
+          $ref: '#/components/schemas/ConfluenceRetrievalPlan'
+      required:
+        - id
+        - title
+        - type
+        - status
+        - space
+        - version
+        - ancestors
+        - bodyTruncated
+        - bodyOriginalLength
+        - webUrl
+    EvidenceBundleResponse:
+      type: object
+      properties:
+        keyword:
+          type: string
+        queries:
+          type: array
+          items:
+            type: string
+        pages:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceBundlePage'
+        totalBodyChars:
+          type: integer
+        maxBodyChars:
+          type: integer
+      required:
+        - keyword
+        - queries
+        - pages
+        - totalBodyChars
+        - maxBodyChars
+paths:
+  /api/health:
+    get:
+      operationId: healthCheck
+      tags:
+        - Health
+      summary: Health check for the GPT wrapper service
+      responses:
+        '200':
+          description: Worker is reachable and healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+              examples:
+                ok:
+                  value:
+                    success: true
+                    data:
+                      status: ok
+                      service: gpt-wrapper-service
+      security:
+        - gptActionSecret: []
+  /api/confluence/search:
+    get:
+      operationId: searchConfluence
+      tags:
+        - Confluence
+      summary: Search Confluence pages using CQL with enforced space isolation
+      parameters:
+        - name: cql
+          in: query
+          required: false
+          description: Confluence CQL expression to execute
+          schema:
+            type: string
+          example: 'type = page and title ~ "appointment"'
+        - name: limit
+          in: query
+          required: false
+          description: Number of pages to return (default: 10, max: 100)
+          schema:
+            type: integer
+            default: 10
+            maximum: 100
+            minimum: 1
+        - name: start
+          in: query
+          required: false
+          description: Pagination start index (default: 0, max: 10000)
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+            maximum: 10000
+      responses:
+        '200':
+          description: Normalized Confluence search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/confluence/search-advanced:
+    get:
+      operationId: searchConfluenceAdvanced
+      tags:
+        - Confluence
+      summary: Run synonym-expanded Confluence searches and merge ranked results
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          description: Keyword for advanced search expansion
+          schema:
+            type: string
+          example: appointment
+        - name: limit
+          in: query
+          required: false
+          description: Number of unique pages to return (default: 10, max: 25)
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 25
+        - name: start
+          in: query
+          required: false
+          description: Pagination start index (default: 0, max: 10000)
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+            maximum: 10000
+      responses:
+        '200':
+          description: Ranked Confluence page results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Missing or invalid keyword
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/confluence/evidence-bundle:
+    get:
+      operationId: getConfluenceEvidenceBundle
+      tags:
+        - Confluence
+      summary: Fetch compact evidence bundles from Confluence results
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          description: Keyword to search for evidence pages
+          schema:
+            type: string
+          example: appointment
+        - name: limit
+          in: query
+          required: false
+          description: Number of candidate pages to evaluate (default: 5, max: 10)
+          schema:
+            type: integer
+            default: 5
+            minimum: 1
+            maximum: 10
+        - name: includeBody
+          in: query
+          required: false
+          description: Whether to include page body sections in the bundle
+          schema:
+            type: boolean
+            default: true
+        - name: maxBodyChars
+          in: query
+          required: false
+          description: Per-page body budget (default: 18000, max: 50000)
+          schema:
+            type: integer
+            default: 18000
+            minimum: 1
+            maximum: 50000
+        - name: totalBodyChars
+          in: query
+          required: false
+          description: Total bundle body budget across all pages (default: 90000, max: 180000)
+          schema:
+            type: integer
+            default: 90000
+            minimum: 1
+            maximum: 180000
+      responses:
+        '200':
+          description: Evidence bundle payload with page summary and retrieval guidance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid parameters or missing keyword
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/confluence/page/{id}:
+    get:
+      operationId: getConfluencePage
+      tags:
+        - Confluence
+      summary: Retrieve a normalized Confluence page with truncation handling
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Confluence page id
+          schema:
+            type: string
+        - name: includeBody
+          in: query
+          required: false
+          description: Whether to include the page body in the response
+          schema:
+            type: boolean
+            default: true
+        - name: maxBodyChars
+          in: query
+          required: false
+          description: Max body chars to return (default: 45000, max: 120000)
+          schema:
+            type: integer
+            default: 45000
+            minimum: 1
+            maximum: 120000
+      responses:
+        '200':
+          description: Normalized page detail response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid request or missing page id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/confluence/page/{id}/chunk:
+    get:
+      operationId: getConfluencePageChunk
+      tags:
+        - Confluence
+      summary: Retrieve a single chunk of a Confluence page body
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: chunkIndex
+          in: query
+          required: false
+          description: 1-based chunk index (default: 1)
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: chunkSize
+          in: query
+          required: false
+          description: Chunk size in characters (default: 30000, max: 50000)
+          schema:
+            type: integer
+            default: 30000
+            minimum: 1
+            maximum: 50000
+      responses:
+        '200':
+          description: Confluence page chunk payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid chunk index or request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/confluence/children/{id}:
+    get:
+      operationId: getConfluenceChildPages
+      tags:
+        - Confluence
+      summary: List child pages for a parent Confluence page
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Page count limit (default: 25, max: 100)
+          schema:
+            type: integer
+            default: 25
+            minimum: 1
+            maximum: 100
+        - name: start
+          in: query
+          required: false
+          description: Pagination start index (default: 0, max: 10000)
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+            maximum: 10000
+        - name: expand
+          in: query
+          required: false
+          description: Expand options for child pages (default: space,version)
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Child page list response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/jira/boards:
+    get:
+      operationId: getJiraBoards
+      tags:
+        - Jira
+      summary: Retrieve Jira boards for the configured project
+      parameters:
+        - name: projectKeyOrId
+          in: query
+          required: false
+          description: Jira project key or id fallbackable to env default
+          schema:
+            type: string
+            example: PVD
+      responses:
+        '200':
+          description: Jira boards payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+components:
+  schemas:
+    JiraBoardsResponse:
+      type: object
+      properties:
+        boards:
+          type: array
+          items:
+            type: object
+        projectKeyOrId:
+          type: string
+      required:
+        - boards
+        - projectKeyOrId

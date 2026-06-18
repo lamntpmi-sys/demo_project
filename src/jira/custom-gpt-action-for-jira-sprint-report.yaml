@@ -1,0 +1,407 @@
+openapi: 3.1.0
+info:
+  title: Custom GPT Action for Jira Sprint Report
+  version: 1.0.0
+  description: Jira API schema for Custom GPT sprint and issue reporting.
+servers:
+  - url: https://your-wrapper.your-wrapper.workers.dev
+security:
+  - gptActionSecret: []
+tags:
+  - name: Health
+    description: Health probe endpoints
+  - name: Jira
+    description: Jira board and issue endpoints
+components:
+  securitySchemes:
+    gptActionSecret:
+      type: apiKey
+      in: header
+      name: x-gpt-action-secret
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+      required:
+        - code
+        - message
+    SuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+        meta:
+          type: object
+      required:
+        - success
+        - data
+    ErrorEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        error:
+          $ref: '#/components/schemas/ApiError'
+      required:
+        - success
+        - error
+    JiraBoardList:
+      type: object
+      properties:
+        boards:
+          type: array
+          items:
+            type: object
+        projectKeyOrId:
+          type: string
+      required:
+        - boards
+        - projectKeyOrId
+    JiraSprintList:
+      type: object
+      properties:
+        sprints:
+          type: array
+          items:
+            type: object
+        startAt:
+          type: integer
+        maxResults:
+          type: integer
+        state:
+          type: string
+      required:
+        - sprints
+        - startAt
+        - maxResults
+        - state
+    JiraIssueList:
+      type: object
+      properties:
+        issues:
+          type: array
+          items:
+            type: object
+        startAt:
+          type: integer
+        maxResults:
+          type: integer
+        fields:
+          type: string
+      required:
+        - issues
+        - startAt
+        - maxResults
+        - fields
+    JiraIssueDetail:
+      type: object
+      properties:
+        issue:
+          type: object
+        expand:
+          type: string
+      required:
+        - issue
+        - expand
+    JiraIssueComments:
+      type: object
+      properties:
+        issueIdOrKey:
+          type: string
+        total:
+          type: integer
+        returned:
+          type: integer
+        truncated:
+          type: boolean
+        comments:
+          type: array
+          items:
+            type: object
+      required:
+        - issueIdOrKey
+        - total
+        - returned
+        - truncated
+        - comments
+    JiraFieldsResponse:
+      type: object
+      properties:
+        fields:
+          type: array
+          items:
+            type: object
+      required:
+        - fields
+paths:
+  /api/health:
+    get:
+      operationId: healthCheck
+      tags:
+        - Health
+      summary: Health check for the GPT wrapper service
+      responses:
+        '200':
+          description: Worker is reachable and healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/jira/boards:
+    get:
+      operationId: getJiraBoards
+      tags:
+        - Jira
+      summary: Retrieve Jira boards for the configured project
+      parameters:
+        - name: projectKeyOrId
+          in: query
+          required: false
+          description: Jira project key or id fallbackable to env default
+          schema:
+            type: string
+            example: PVD
+      responses:
+        '200':
+          description: Jira boards payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/jira/board/{boardId}/sprints:
+    get:
+      operationId: getBoardSprints
+      tags:
+        - Jira
+      summary: Retrieve sprints for a Jira board
+      parameters:
+        - name: boardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          description: Sprint state filter (default: active)
+          schema:
+            type: string
+            default: active
+        - name: startAt
+          in: query
+          required: false
+          description: Pagination start index (default: 0)
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+        - name: maxResults
+          in: query
+          required: false
+          description: Max results per page (default: 50, min: 1)
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 50
+      responses:
+        '200':
+          description: Jira sprints payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid parameters or missing board id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/jira/sprint/{sprintId}/issues:
+    get:
+      operationId: getSprintIssues
+      tags:
+        - Jira
+      summary: Retrieve issues for a Jira sprint
+      parameters:
+        - name: sprintId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: startAt
+          in: query
+          required: false
+          description: Pagination start index (default: 0)
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+        - name: maxResults
+          in: query
+          required: false
+          description: Maximum issues to return (default: 100, max: 100)
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 100
+        - name: fields
+          in: query
+          required: false
+          description: Comma-separated issue fields
+          schema:
+            type: string
+            example: summary,status,assignee,issuetype,priority,customfield_10016,created,updated,resolutiondate
+      responses:
+        '200':
+          description: Jira sprint issues payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid parameters or missing sprint id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/jira/issue/{issueIdOrKey}:
+    get:
+      operationId: getIssueDetail
+      tags:
+        - Jira
+      summary: Retrieve a Jira issue detail
+      parameters:
+        - name: issueIdOrKey
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: expand
+          in: query
+          required: false
+          description: Expand issue detail fields (default: changelog)
+          schema:
+            type: string
+            example: changelog
+      responses:
+        '200':
+          description: Jira issue detail payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid parameters or missing issue id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/jira/issue/{issueIdOrKey}/comments:
+    get:
+      operationId: getIssueComments
+      tags:
+        - Jira
+      summary: Aggregate Jira issue comments with pagination support
+      parameters:
+        - name: issueIdOrKey
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: startAt
+          in: query
+          required: false
+          description: Pagination start index (default: 0)
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+        - name: pageSize
+          in: query
+          required: false
+          description: Page size for comment retrieval (default: 100, max: 100)
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 100
+        - name: maxComments
+          in: query
+          required: false
+          description: Maximum comments to aggregate (default: 500, max: 2000)
+          schema:
+            type: integer
+            default: 500
+            minimum: 1
+            maximum: 2000
+        - name: expand
+          in: query
+          required: false
+          description: Comment expand field (default: renderedBody)
+          schema:
+            type: string
+            example: renderedBody
+      responses:
+        '200':
+          description: Aggregated Jira issue comments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid parameters or missing issue id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []
+  /api/jira/fields:
+    get:
+      operationId: getJiraFields
+      tags:
+        - Jira
+      summary: Retrieve Jira field metadata
+      responses:
+        '200':
+          description: Jira fields metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+        - gptActionSecret: []

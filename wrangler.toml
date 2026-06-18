@@ -1,0 +1,15 @@
+name = "gpt-wrapper-service"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[build]
+command = "npm run build"
+
+[vars]
+# Configure runtime variables with wrangler secret sync if needed.
+ATLASSIAN_BASE_URL = "{{ATLASSIAN_BASE_URL}}"
+CONFLUENCE_SPACE_KEY = "{{CONFLUENCE_SPACE_KEY}}"
+JIRA_PROJECT_KEY_OR_ID = "{{JIRA_PROJECT_KEY_OR_ID}}"
+ATLASSIAN_EMAIL = "{{ATLASSIAN_EMAIL}}"
+ATLASSIAN_API_TOKEN = "{{ATLASSIAN_API_TOKEN}}"
+GPT_ACTION_SECRET = "{{GPT_ACTION_SECRET}}"
